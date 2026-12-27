@@ -95,7 +95,10 @@ canvas.grab{cursor:grabbing}
 @media (max-width:899px){
   #detail{left:12px;right:12px;top:auto;bottom:calc(60px + max(12px,env(safe-area-inset-bottom)));width:auto;transform:translateY(14px)}
   #detail.on{transform:none}
-  .open #hint,.open #projects{opacity:0;visibility:hidden}
+  .open header,.open #hint,.open #projects{opacity:0;visibility:hidden}
+  .gl header{transition:opacity .4s}
+  .gl body::after{height:46vh;background:linear-gradient(transparent,#040714c0 38%,#040714e6)}
+  #hint{opacity:.88}
 }
 @media (max-width:560px){
   .gl #projects,.gl #projects ol{width:100%}
@@ -106,7 +109,22 @@ canvas.grab{cursor:grabbing}
   .gl .links{gap:6px;flex-wrap:nowrap}
   .gl .links a,.gl .links button{padding:0 11px;font-size:12.5px}
 }
-@media (prefers-reduced-motion:reduce){*,*::after{transition-duration:.01s!important;transition-delay:0s!important}}
+/* A phone held sideways: the panel stands beside the scene, the list is one line. */
+@media (max-height:500px) and (orientation:landscape){
+  #hint{display:none}
+  .gl #projects ol{flex-wrap:nowrap}
+  .gl #projects a{padding:0 7px;font-size:12.5px}
+  .gl #projects a::before{display:none}
+  .gl body::after{height:34vh}
+  #detail{left:auto;right:max(16px,env(safe-area-inset-right));top:50%;bottom:auto;width:300px;padding:16px 20px;transform:translate(14px,-50%)}
+  #detail.on{transform:translate(0,-50%)}
+}
+@media (min-width:561px) and (max-width:899px) and (min-height:501px){.gl body::after{height:33vh}}
+/* Low screens: the line under the name would run over the far cards. */
+@media (max-width:899px) and (max-height:600px){.gl .sub{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+[hidden]{display:none!important}
+/* None at all, not a very short one: the panel must be visible at the moment it gets the keyboard focus. */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style>
 </head>
 <body>
@@ -476,7 +494,7 @@ void main(){
   const faceGeo = new THREE.PlaneGeometry(3.2, 2), pillGeo = rbox(.96, .25, .05, .124, .012, 3, 8), pillTextGeo = new THREE.PlaneGeometry(.9, .225), stemGeo = new THREE.CylinderGeometry(.014, .014, .16, 8);
   const pillTex = canvasTex(384, 96, (g, w, h) => { g.fillStyle = '#0a1230'; g.font = `600 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Open demo  →', w / 2, h / 2 + 2); });
   const pillTextMat = new THREE.MeshBasicMaterial({ map: pillTex, transparent: true, depthWrite: false });
-  const hits = [], hitMat = new THREE.MeshBasicMaterial(), UB = { tBack: { value: null }, uInvRes: { value: new THREE.Vector2() }, uLampV: { value: V3() } };
+  const hits = [], hitMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), UB = { tBack: { value: null }, uInvRes: { value: new THREE.Vector2() }, uLampV: { value: V3() } };
   const cards = P.map((p, i) => {
     const g = new THREE.Group(), a = i * SLOT, col = new THREE.Color(p.c[0]), num = String(i + 1).padStart(2, '0');
     const wash = canvasTex(512, 320, (c, w, h) => {
@@ -910,10 +928,12 @@ void main(){
     L.pos.set(0, ch, fc.z + d); L.look.set(0, ch + Math.tan(pitch) * (fc.z + d), 0);
     L.drag = 1.6 * tv * d / (h / 2) / R;                                                // radians per dragged pixel: the front card nearly follows the finger
     // opened card: look at the small scene on the card's right half, leaving room for the text panel
-    L.fovO = lerp(30, 44, s); const tvo = Math.tan(L.fovO * Math.PI / 360), wide = w >= 900;
+    L.fovO = lerp(30, 44, s); const tvo = Math.tan(L.fovO * Math.PI / 360), wide = w >= 900 || (h <= 500 && w > h);
     const dO = Math.max(1.5 / (1.24 * tvo), 1.2 / (1.3 * tvo * asp)) * (wide ? .74 : .86);
-    L.lookO.set(.86 + (wide ? .3 * tvo * asp * dO : 0), wide ? -.2 : -.08 - .24 * tvo * dO, R + .5);
-    L.posO.copy(L.lookO).add(V3(wide ? .72 : .12, .3, 1).normalize().multiplyScalar(dO)); tilt(L.lookO); tilt(L.posO);
+    // (narrow screens: the panel lies under the scene, so the scene gets the strip that is really free above it)
+    const pt = detail.offsetTop, dN = wide ? dO : Math.max(dO, .78 * h / Math.max(120, pt - top) / tvo);
+    L.lookO.set(.86 + (wide ? .3 * tvo * asp * dO : 0), wide ? -.2 : -.08 - (h - top - pt) / h * tvo * dN, R + .5);
+    L.posO.copy(L.lookO).add(V3(wide ? .72 : .12, .3, 1).normalize().multiplyScalar(dN)); tilt(L.lookO); tilt(L.posO);
     tilt(F0.set(0, 0, R + .2)); tilt(F1.set(.86, .1, R + .5)); tilt(key.position.set(-2.6, 3.4, R + 6.2)); tilt(key.target.position.set(.7, -.2, R + .3));
     // the planet: to the right on wide screens, above the ring on tall ones
     const az = lerp(.14, .14, s), elv = lerp(.1, .1, s);
@@ -973,7 +993,7 @@ void main(){
     if (openT) fill(); if (settled) ting(NOTES[sel], .04 + Math.min(Math.abs(spin), 6) * .005, .9);
     if (settled && !links.includes(document.activeElement)) live.textContent = `${P[sel].t}. ${P[sel].d}. ${sel + 1} of ${N}.`;
   }
-  function openCard() { if (openT) return; openT = 1; fill(); root.classList.add('open'); detail.classList.add('on'); dgo.focus({ preventScroll: true });
+  function openCard() { if (openT) return; openT = 1; fill(); layout(); root.classList.add('open'); detail.classList.add('on'); dgo.focus({ preventScroll: true });
     [0, 2, 4].forEach((k, j) => setTimeout(() => ting(NOTES[(sel + k) % N] * (j === 2 ? 1 : 1), .055 - j * .008, 1.4 + j * .3), j * 95)); }         // each project opens with its own three notes
   function closeCard() { if (!openT) return; openT = 0; root.classList.remove('open'); detail.classList.remove('on'); if (detail.contains(document.activeElement)) el.focus({ preventScroll: true }); ting(NOTES[sel] * 1.5, .04, 1); setTimeout(() => ting(NOTES[sel], .045, 1.4), 110); }
   const launch = i => { ting(NOTES[i] * 2, .05, .8); window.open(P[i].u, '_blank', 'noopener'); };
@@ -981,7 +1001,8 @@ void main(){
 
   // ---------- pointer: grab the ring, throw it, or click a card
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  function pick(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const h = ray.intersectObjects(hits, false)[0]; return h ? h.object.userData : null; }
+  function pick(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const h = ray.intersectObjects(hits, false)[0]; if (!h) return null;
+    return ray.ray.direction.dot(h.object.getWorldDirection(new THREE.Vector3())) > 0 ? { i: h.object.userData.i } : h.object.userData; }       // seen from behind it is a card, never its button
   let pid = null, lx = 0, moved = 0, samples = [], downIdx = 0;
   el.addEventListener('pointerdown', e => {
     if (e.button) return; pid = e.pointerId; el.setPointerCapture(pid); grabbed = true; lx = e.clientX; moved = 0; samples = [[e.timeStamp, e.clientX]]; downIdx = Math.round(-ang / SLOT); el.classList.add('grab');
@@ -1014,6 +1035,7 @@ void main(){
   });
   let wheelT = 0, wheelLock = 0;
   el.addEventListener('wheel', e => {
+    if (e.ctrlKey) return;                                                                                                                  // zoom belongs to the browser
     e.preventDefault(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (e.deltaMode || Math.abs(d) >= 60) { if (e.timeStamp > wheelLock) { step(Math.sign(d)); wheelLock = e.timeStamp + 160; } return; }   // a mouse wheel notch: one card
     target -= d * .0022; clearTimeout(wheelT); wheelT = setTimeout(() => { target = -idx() * SLOT; }, 140);                               // a trackpad: free glide, then snap
