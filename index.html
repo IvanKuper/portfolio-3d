@@ -900,9 +900,9 @@ void main(){
     L.fov = lerp(38, 56, s);
     const tv = Math.tan(L.fov * Math.PI / 360), th = tv * asp;
     const d = Math.max(1.6 / (th * lerp(.36, .84, s)), 1 / (tv * .36));                // distance to the front card: fit its width, cap its height
-    const ch = lerp(1, 1.6, s);                                                        // camera height above the ring
+    const ch = lerp(1.5, 1.6, s);                                                      // camera height above the ring
     // The ring leans towards the viewer: the far cards rise clear of the front one, and the sky keeps its room.
-    L.tilt = lerp(.11, .07, s); const tilt = v => v.applyAxisAngle(XA, L.tilt), fc = tilt(V3(0, 0, R));
+    L.tilt = .07; const tilt = v => v.applyAxisAngle(XA, L.tilt), fc = tilt(V3(0, 0, R));
     UL.uTilt.value.set(Math.cos(L.tilt), Math.sin(L.tilt)); UL.uLampR.value.set(0, LY, 0).applyAxisAngle(XA, -L.tilt); UL.uSunR.value.copy(SUN).applyAxisAngle(XA, -L.tilt);
     // aim so the front card sits where the free area between the header and the bottom controls wants it
     const top = $('header').getBoundingClientRect().bottom, bot = Math.min($('main').getBoundingClientRect().top, h - 60);
