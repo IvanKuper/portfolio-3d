@@ -59,10 +59,11 @@ canvas.hot{cursor:pointer}
 canvas.grab{cursor:grabbing}
 .gl header,.gl main,.gl footer{position:fixed;left:0;right:0;z-index:2;pointer-events:none}
 .gl header{top:0;text-shadow:0 1px 14px #040714}
+.gl .sub{opacity:.92}
 .gl main{bottom:calc(60px + max(12px,env(safe-area-inset-bottom)));display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 8px}
 .gl footer{bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 .gl body::after{content:"";position:fixed;inset:auto 0 0;height:24vh;z-index:1;pointer-events:none;background:linear-gradient(transparent,#040714b3 60%,#040714e0)}
-#hint{margin:0;font-size:12.5px;letter-spacing:.03em;opacity:.62;text-align:center;transition:opacity .4s}
+#hint{margin:0;font-size:12.5px;letter-spacing:.03em;opacity:.82;text-align:center;transition:opacity .4s}
 .gl #projects{width:auto;margin:0;padding:0;border:0;background:none;pointer-events:auto;transition:opacity .4s}
 .gl #projects ol{display:flex;flex-wrap:wrap;justify-content:center;counter-reset:n}
 .gl #projects a{position:relative;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:0;font-size:14px;color:#b9c3ea;counter-increment:n;transition:color .3s}
@@ -75,7 +76,7 @@ canvas.grab{cursor:grabbing}
 #snd::before{content:"";width:8px;height:8px;margin-right:8px;border:1.5px solid currentColor;border-radius:50%;opacity:.7;transition:background .3s,box-shadow .3s}
 #snd[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 #snd[aria-pressed=true]::before{background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:1}
-.gl .links a,.gl .links button{padding:0 15px;font-size:13px;background:#0a102bb3;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.gl .links a,.gl .links button{padding:0 15px;font-size:13px;white-space:nowrap;background:#0a102bb3;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 
 /* An opened card: its facts and the way to the demo, as real text and a real link. */
 #detail{position:fixed;z-index:3;right:max(24px,5vw);top:50%;width:min(350px,calc(100vw - 24px));padding:26px 26px 22px;border:1px solid #ffffff24;border-radius:22px;background:linear-gradient(160deg,#121c45d9,#0a1029e6);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);box-shadow:0 30px 80px #0008;pointer-events:auto;opacity:0;visibility:hidden;transform:translate(14px,-50%);transition:opacity .45s,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
@@ -109,6 +110,7 @@ canvas.grab{cursor:grabbing}
   .gl .links{gap:6px;flex-wrap:nowrap}
   .gl .links a,.gl .links button{padding:0 11px;font-size:12.5px}
 }
+@media (max-width:380px){.gl .links{gap:5px}.gl .links a,.gl .links button{padding:0 8px;font-size:12px}#snd::before{margin-right:5px}}
 /* A phone held sideways: the panel stands beside the scene, the list is one line. */
 @media (max-height:500px) and (orientation:landscape){
   #hint{display:none}
@@ -573,6 +575,7 @@ void main(){
 void main(){
   vec3 box = vec3(34., 11., 34.), p = position + vec3(uMove*.22 + sin(uMove*.2 + aSeed.x*6.3)*.4, -uMove*(.1 + .12*aSeed.y), uMove*.08 + cos(uMove*.17 + aSeed.z*6.3)*.4);
   p = mod(p - uCamP + box*.5, box) - box*.5 + uCamP;
+  { float st = uRing*.3/(1. + dot(p.xz, p.xz)*.012), c = cos(st), s = sin(st); p.xz = vec2(p.x*c + p.z*s, p.z*c - p.x*s); }                    // the turning ring stirs the air round it
   vec4 mv = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*mv;
   float dist = -mv.z, size = (.008 + .02*aSeed.w*aSeed.w)*uScale/max(dist, .05);
   gl_PointSize = clamp(size, 1.2*uPx, 42.*uPx);
@@ -685,7 +688,7 @@ void main(){
     const hit = new THREE.Mesh(faceGeo, hitMat); hit.position.z = HD + .006; hit.visible = false; hit.userData = { i }; hits.push(hit);
     const stem = new THREE.Mesh(stemGeo, brass); stem.position.y = -1.07;
     g.add(slab, pill, hit, stem); ring.add(g);
-    return { i, a, g, slab, U, mG, mL, pill, pillMat, h: 0, f: 0, b: 0 };
+    return { i, a, g, slab, U, mG, mL, pill, pillMat, h: 0, f: 0, b: 0, tx: 0, ty: 0 };
   });
   { const m = new THREE.Mesh(new THREE.TorusGeometry(R, .022, 8, 240), brass); m.rotation.x = Math.PI / 2; m.position.y = -1.14; ring.add(m); }   // the hoop that carries the cards
 
@@ -782,8 +785,8 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const marks = [0, 1, 2].map(j => { const m = one(kit().sph(.016, 0, 0, 0, '#7dffb0', { e: 2.4, r: .3 }), .125, .07 - j * .115, .02); return m; });
       const chip = one(kit().box(.15, .06, .01, 0, 0, 0, '#ffffff', { e: .9, rad: .02 }).cyl(.018, .018, .012, -.045, 0, .004, c0, { rot: [HP, 0, 0], e: 1.2 }).box(.06, .012, .012, .02, 0, .004, '#7f93c4', { rad: 0 }));
       const g = new THREE.Group(), board = q.build(); board.add(...marks); board.position.set(.36, .62, .1); board.rotation.y = -.5; g.add(k.build(), tree, board, chip);
-      return { g, tick(t, a) { tree.rotation.z = Math.sin(t * 1.3) * .05; tree.rotation.x = Math.sin(t * .9 + 1) * .03; board.rotation.y = -.5 + Math.sin(t * .7) * .06 * (.3 + a);
-        const u = t * .33, f = fract(u), j = Math.floor(u) % 3, s = smooth(f / .7), e = smooth((f - .7) / .12);                    // out of the door, across in an arc, into its line
+      let heard = -1; return { g, tick(t, a, ev) { tree.rotation.z = Math.sin(t * 1.3) * .05; tree.rotation.x = Math.sin(t * .9 + 1) * .03; board.rotation.y = -.5 + Math.sin(t * .7) * .06 * (.3 + a);
+        const u = t * .33, f = fract(u), j = Math.floor(u) % 3; if (ev && f > .74 && heard !== Math.floor(u)) { heard = Math.floor(u); ev('tick'); } const s = smooth(f / .7), e = smooth((f - .7) / .12);                    // out of the door, across in an arc, into its line
         chip.position.set(lerp(-.1, .33, s), lerp(.25, .69 - j * .115, s) + Math.sin(s * Math.PI) * .12, lerp(-.1, .16, s) + Math.sin(s * Math.PI) * .2); chip.rotation.y = lerp(0, -.5, s); chip.scale.setScalar(.001 + Math.min(1, f * 8) * (1 - e));
         marks.forEach((m, i) => { const on = i === j ? e : i < j ? 1 : 1 - smooth(f * 6); m.scale.setScalar(.001 + on * (1 + .8 * (i === j ? Math.sin(Math.min(1, (f - .7) / .3) * Math.PI) : 0))); }); } };
     },
@@ -813,7 +816,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const it = kit(); it.sph(.04, 0, 0, 0, '#d8f04a', { r: .7 }).tor(.0405, .003, 0, 0, 0, '#fbfbfb', { rot: [.6, .3, 0], r: .7, seg: 20 });
       const g = new THREE.Group(), cart = ct.build(), ball = b.build(), item = it.build(), plus = one(kit().tor(.03, .007, 0, 0, 0, '#ffffff', { e: 2.6, seg: 20 }).box(.034, .009, .009, 0, 0, 0, '#ffffff', { e: 2.6, rad: 0 }).box(.009, .034, .009, 0, 0, 0, '#ffffff', { e: 2.6, rad: 0 }));
       cart.add(ball); g.add(k.build(), name, cart, item, plus);
-      return { g, tick(t, a) { const u = t * .3, f = fract(u), s = smooth(f / .42), land = f > .42 ? Math.exp(-(f - .42) * 16) : 0, cx = .27 + Math.sin(t * .9) * .03 * (.4 + a);
+      let heard = -1; return { g, tick(t, a, ev) { const u = t * .3, f = fract(u); if (ev && f > .42 && heard !== Math.floor(u)) { heard = Math.floor(u); ev('pop'); } const s = smooth(f / .42), land = f > .42 ? Math.exp(-(f - .42) * 16) : 0, cx = .27 + Math.sin(t * .9) * .03 * (.4 + a);
         cart.position.set(cx, -land * .014, .1); cart.rotation.y = Math.cos(t * .9) * .06 * (.4 + a);
         const h = Math.abs(Math.sin(t * 2.2)); ball.position.set(-.05, .285 + h * .09 * (.35 + a) - land * .02, 0); ball.scale.set(1, .9 + .1 * Math.min(1, h * 3), 1); ball.rotation.set(t * .6, t * .9, 0);
         // out of the door, in a high arc, into the cart; then it is counted and the next one comes
@@ -836,7 +839,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
         const m = q.build(); g.add(m); return m; });
       const w = kit(); for (let j = 0; j < 3; j++) w.tor(.07 + j * .05, .008, 0, 0, 0, c0, { arc: 1.2, rot: [0, 0, .2], e: 2.2, ph: .2 + j * .2 });
       const wave = one(w, -.16, .66, .04), dots = one(kit().sph(.016, 0, 0, 0, c0, { e: 2.5 }).sph(.012, -.05, .012, 0, '#ffffff', { e: 2 }).sph(.009, -.092, .02, 0, c0, { e: 2 })); g.add(wave, dots);
-      return { g, tick(t, a) { const u = fract(t * .13), turn = smooth((u - .55) / .07) - smooth((u - .86) / .07);
+      let heard = -1; return { g, tick(t, a, ev) { const u = fract(t * .13), turn = smooth((u - .55) / .07) - smooth((u - .86) / .07); if (ev && u > .55 && heard !== Math.floor(t * .13)) { heard = Math.floor(t * .13); ev('tick'); }
         cs.forEach((m, j) => { const f = (j - 1) * (.16 + .1 * a + .03 * Math.sin(t * .8)); m.position.set(.2 + j * .03, .2 + j * .075 + Math.sin(t * 1.3 + j) * .012 + (j === 2 ? Math.sin(turn * Math.PI) * .08 : 0), .03 + j * .07); m.rotation.set(-.08, -.32 + f * .5 + (j === 2 ? turn * Math.PI : 0), f); });
         const f = fract(t * .45), s = Math.sin(f * Math.PI); dots.position.set(lerp(-.2, .24, f), .5 + s * .16, lerp(.02, .16, f)); dots.scale.setScalar(.001 + s); wave.rotation.z = Math.sin(t * 1.1) * .08; } };
     },
@@ -855,7 +858,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const lift = q.build(), slip = one(sl, .41, .5, -.15), puffs = [0, 1, 2].map(() => one(kit().sph(.02, 0, 0, 0, '#ffffff', { r: 1, e: .5 }))), rip = one(kit().tor(.03, .0035, 0, 0, 0, '#7a3c1c', { rot: [HP, 0, 0], r: .1, seg: 24 }), .28, .138, .08);
       slip.rotation.set(-.1, -.5, .08); g.add(k.build(), lift, slip, rip, ...puffs);
       const KEY = [[0, .06, .16, -.1], [.1, .06, .16, -.1], [.27, .08, .44, -.04], [.44, .27, .4, .08], [.54, .28, .215, .08], [.61, .28, .215, .08], [.7, .27, .4, .08], [.86, .08, .44, -.04], [1, .06, .16, -.1]];   // when, and where the roll is
-      return { g, tick(t, a) { const f = fract(t * .17); let i = 0; while (KEY[i + 1][0] < f) i++; const A = KEY[i], B = KEY[i + 1], s = smooth((f - A[0]) / (B[0] - A[0]));
+      let heard = -1; return { g, tick(t, a, ev) { const f = fract(t * .17); if (ev && f > .54 && heard !== Math.floor(t * .17)) { heard = Math.floor(t * .17); ev('pop'); } let i = 0; while (KEY[i + 1][0] < f) i++; const A = KEY[i], B = KEY[i + 1], s = smooth((f - A[0]) / (B[0] - A[0]));
         lift.position.set(lerp(A[1], B[1], s), lerp(A[2], B[2], s), lerp(A[3], B[3], s)); lift.rotation.z = Math.sin(t * .9) * .04; slip.position.y = .5 + Math.sin(t * .8 + 2) * .015;
         const r = clamp((f - .53) / .2, 0, 1); rip.scale.setScalar(r > 0 && r < 1 ? .5 + r * 1.6 : .001);                                                                       // a ring spreads in the soy
         puffs.forEach((m, j) => { const p = fract(t * .3 + j / 3); m.position.set(-.4 + Math.sin(p * 5 + j * 2) * .018, .09 + p * .2, .28); m.scale.setScalar(.001 + Math.sin(p * Math.PI) * (.5 + p)); }); } };
@@ -879,7 +882,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const deal = new THREE.Mesh(cg, backMat), chip = one(kit().cyl(.048, .048, .013, 0, 0, 0, GOLD, { r: .35, m: .6, seg: 20 })); deal.scale.setScalar(.5);
       const sum = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: new THREE.Color(2.2, 1.9, 1.2), map: canvasTex(128, 128, (c, w, h) => { c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.arc(w / 2, h / 2, 54, 0, 7); c.stroke(); c.font = `800 60px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', w / 2, h / 2 + 4); }) }));
       g.add(deal, chip, sum);
-      return { g, tick(t, a) { const u = fract(t * .12), up = smooth((u - .22) / .07) - smooth((u - .93) / .05), won = smooth((u - .3) / .06) - smooth((u - .88) / .05);      // face down, turned over, 21, and again
+      let heard = -1; return { g, tick(t, a, ev) { if (ev && fract(t * .12) > .31 && heard !== Math.floor(t * .12)) { heard = Math.floor(t * .12); ev('win'); } const u = fract(t * .12), up = smooth((u - .22) / .07) - smooth((u - .93) / .05), won = smooth((u - .3) / .06) - smooth((u - .88) / .05);      // face down, turned over, 21, and again
         pc.forEach((m, j) => { const s = j ? 1 : -1; m.position.set(s * (.11 + .03 * a), .36 + Math.sin(t * 1.1 + j * 1.7) * .015 + .05 * a + (j ? (1 - Math.abs(up * 2 - 1)) * .06 : 0), .02 + j * .03); m.rotation.set(-.12, s * -.2 + Math.sin(t * .6 + j) * .08 * a + (j ? (1 - up) * Math.PI : 0), s * -.16); });
         sum.position.set(0, .68 + won * .04, .06); sum.scale.setScalar(.001 + won * (1 + .25 * Math.sin(clamp((u - .3) / .12, 0, 1) * Math.PI))); sum.rotation.z = (1 - won) * .5;
         const f = fract(t * .22), s = smooth(f * 3) * (1 - smooth((f - .8) * 5));                     // out to the players, a rest, back to the shoe
@@ -902,7 +905,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const head = ek.build(), tongue = one(kit().box(.012, .004, .05, 0, 0, .025, '#e5383b', { rad: 0, r: .4 }), 0, -.012, .04); head.add(tongue);
       g.add(k.build(), lamps, im, head, apple); g.rotation.x = .42; g.position.y = .12;
       G2.add(g, kit().rod([-.3, 0, -.19], [-.3, .2, -.25], .014, '#6b4a2e', { k: 'wood' }).rod([.3, 0, -.19], [.3, .2, -.25], .014, '#6b4a2e', { k: 'wood' }).build()); let shown = -1;
-      return { g: G2, tick(t) { const u = t * 2.3, n = Math.floor(u / GAP), since = u - n * GAP, len = 4 + n % 6, next = (n + 1) * GAP, L = path.length;
+      let heard = -1; return { g: G2, tick(t, a, ev) { const u = t * 2.3, n = Math.floor(u / GAP); if (ev && heard !== n) { if (heard >= 0) ev('pop'); heard = n; } const since = u - n * GAP, len = 4 + n % 6, next = (n + 1) * GAP, L = path.length;
         im.count = len;
         for (let j = 0; j < len; j++) { const v = u - j, i0 = Math.floor(v), f = smooth((v - i0) * 1.6), A = path[mod(i0, L)], B = path[mod(i0 + 1, L)], [x0, z0] = cell(A[0], A[1]), [x1, z1] = cell(B[0], B[1]);
           D.position.set(lerp(x0, x1, f), .098, lerp(z0, z1, f)); D.rotation.set(0, 0, 0); D.scale.setScalar(j ? 1 - j * .03 : 1.12 + .3 * Math.exp(-since * 2.5)); D.updateMatrix(); im.setMatrixAt(j, D.matrix);      // the head swells for a moment after a bite
@@ -924,7 +927,7 @@ totalEmissiveRadiance += diffuseColor.rgb*vPbr.z*(vPbr.w > 0. ? .12 + 1.7*pow(.5
       const easel = kit(); for (const s of [-1, 1]) easel.rod([s * .31, 0, .2], [s * .24, .9, -.27], .016, WOOD, { ...wd });
       easel.rod([0, 0, -.34], [0, .84, -.25], .016, WOOD, { ...wd }).box(.6, .03, .07, 0, .16, .135, WOOD, { ...wd, rad: .008, rot: [-.5, 0, 0] }).rod([-.26, .86, -.25], [.26, .86, -.25], .012, WOOD, { ...wd });
       g.add(board, easel.build(), ...pawns);
-      return { g, tick(t, a) { const u = (t * .8) % 8.5, out = clamp((8.5 - u) * 2.5, 0, 1), won = smooth((u - 6) / .4) * Math.max(0, Math.sin((u - 6) * 5)) * .18;      // five moves, the line, a cheer, and again
+      let heard = -1; return { g, tick(t, a, ev) { const u = (t * .8) % 8.5; if (ev) { const n = u < 5 ? Math.floor(u) : u > 5.4 && u < 8 ? 5 : -1; if (n !== heard) { heard = n; if (n >= 0) ev(n === 5 ? 'win' : 'tick'); } } const out = clamp((8.5 - u) * 2.5, 0, 1), won = smooth((u - 6) / .4) * Math.max(0, Math.sin((u - 6) * 5)) * .18;      // five moves, the line, a cheer, and again
         marks.forEach((m, j) => { const s = clamp((u - j) * 3.5, 0, 1); m.scale.setScalar(.001 + (s + Math.sin(s * Math.PI) * .25) * out * (1 + (j % 2 ? 0 : won))); });
         win.scale.x = .001 + smooth((u - 5.3) / .7) * out; board.rotation.y = Math.sin(t * .5) * .1 * a; board.rotation.z = (1 - out) * Math.sin(u * 40) * .02;
         pawns.forEach((p, j) => { p.position.y = u < 5 && Math.floor(u) % 2 === j ? Math.abs(Math.sin((u % 1) * Math.PI)) * .06 : u > 6 && !j ? Math.abs(Math.sin((u - 6) * 5)) * .05 * out : 0; }); } };
@@ -1172,7 +1175,7 @@ void main(){
     L.fov = lerp(38, 56, s);
     const tv = Math.tan(L.fov * Math.PI / 360), th = tv * asp;
     let d = Math.max(1.6 / (th * lerp(.36, .84, s)), 1 / (tv * .36));                  // distance to the front card: fit its width, cap its height
-    const ch = lerp(1.5, 1.6, s);                                                      // camera height above the ring
+    const ch = lerp(1.5, 1.6, s) - .5 * s * clamp((620 - h) / 60, 0, 1);               // camera height above the ring; lower on a low phone, so the far cards stay under the name
     // The ring leans towards the viewer: the far cards rise clear of the front one, and the sky keeps its room.
     L.tilt = .07; const tilt = v => v.applyAxisAngle(XA, L.tilt), fc = tilt(V3(0, 0, R));
     UL.uTilt.value.set(cos(L.tilt), sin(L.tilt)); UL.uLampR.value.set(0, LY, 0).applyAxisAngle(XA, -L.tilt); UL.uSunR.value.copy(SUN).applyAxisAngle(XA, -L.tilt);
@@ -1220,7 +1223,7 @@ void main(){
   // The ring is a heavy spring: far from its card it glides slowly, close to it the pull gets firmer and it settles in.
   const ZETA = .86, wOf = d => { const t = clamp((Math.abs(d) - .5) / 2.2, 0, 1); return lerp(4.6, 2.3, t * t * (3 - 2 * t)); };
   const A0 = 1.15; let ang = reduce ? 0 : A0, vel = 0, target = 0, spin = 0, sel = -1, grabbed = false, settled = false, intro = reduce ? 1 : 0, introT0 = 0;
-  let openT = 0, open = 0, fly = 0, vig = 0, sway = 0, swayV = 0, hot = null, mx = 0, my = 0, px = 0, py = 0, time = 0, ptrMoved = false, ptrX = 0, ptrY = 0, calls = 0;
+  let openT = 0, open = 0, fly = 0, vig = 0, whirl = 0, sway = 0, swayV = 0, hot = null, mx = 0, my = 0, px = 0, py = 0, time = 0, ptrMoved = false, ptrX = 0, ptrY = 0, calls = 0;
   const idx = () => Math.round(-target / SLOT);
   function go(i) { let d = mod(i - idx(), N); if (d > N / 2) d -= N; target = -(idx() + d) * SLOT; }
   const step = dir => { target = -(idx() + dir) * SLOT; };
@@ -1251,6 +1254,12 @@ void main(){
     if (!sndOn) return; const t = AC.currentTime, g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len); g.connect(out); g.connect(echo);
     for (const [m, a] of [[1, 1], [2.76, .25], [5.4, .08]]) { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.value = f * m; og.gain.value = a; o.connect(og).connect(g); o.start(t); o.stop(t + len + .05); }
   }
+  function blip(f, vol, len) {                         // a soft drop: something small lands
+    if (!sndOn) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); g.connect(echo); o.start(t); o.stop(t + len + .05);
+  }
+  // what happens in the small scene of an opened card can be heard, quietly, in that card's own key
+  const sfx = k => { if (k === 'pop') blip(NOTES[sel] * .5, .03, .16); else if (k === 'win') [0, 2, 4].forEach((n, j) => setTimeout(() => ting(NOTES[(sel + n) % N] * 2, .018, .8), j * 80)); else ting(NOTES[sel] * 2, .014, .3); };
   function setSound(v) {
     if (v && !AC) { try { audio(); } catch (e) { sndBtn.hidden = true; return; } }
     sndOn = v; sndBtn.setAttribute('aria-pressed', v); if (v) AC.resume();
@@ -1361,13 +1370,15 @@ void main(){
       c.h += ((over ? 1 : 0) - c.h) * damp(9, dt); c.f += ((c.i === sel ? 1 : 0) - c.f) * damp(5, dt); c.b += ((over && hot.btn ? 1 : 0) - c.b) * damp(14, dt);
       const r = R + .14 * c.h + .1 * c.f;
       c.g.position.set(Math.sin(c.a) * r, reduce ? 0 : Math.sin(move * .55 + c.i * 2.1) * .035, Math.cos(c.a) * r);
-      c.g.rotation.set(0, c.a + sway * (1 + .25 * Math.sin(c.i * 5.3)), sway * -.12); c.g.scale.setScalar(1 + .025 * c.h);
+      if (over && !reduce) { _v.copy(c.g.position).applyMatrix4(ring.matrixWorld).project(cam); c.tx += (clamp((mx - _v.x) * 2.4, -1, 1) - c.tx) * damp(8, dt); c.ty += (clamp((-my - _v.y) * 2.4, -1, 1) - c.ty) * damp(8, dt); }
+      else { c.tx -= c.tx * damp(5, dt); c.ty -= c.ty * damp(5, dt); }                                                    // a card under the pointer leans towards it a little
+      c.g.rotation.set(-c.ty * .05 * c.h, c.a + sway * (1 + .25 * Math.sin(c.i * 5.3)) + c.tx * .07 * c.h, sway * -.12); c.g.scale.setScalar(1 + .025 * c.h);
       c.U.uGlow.value = (lerp(.6, .78, c.f) + .2 * c.h) * (1 - .3 * og * (1 - c.f));                     // while one card is open the others step back a little
       c.pill.position.z = HD + .029 + .022 * c.b; c.pillMat.emissiveIntensity = .5 + .5 * c.b;
       const away = c.f * smooth(open / .3); c.U.uWords.value = 1 - away; c.pill.scale.setScalar(1 - .999 * away);      // an opened card shows only its scene: the words are in the panel
       if (Math.cos(c.a + ang) > -.25) {                                   // the small scene: only the ones that can be seen are animated
         const live = clamp(c.h * .6 + c.f * (.35 + .65 * og), 0, 1), grow = c.f * og;
-        c.d.tick(move + c.i * 7, live); c.d.g.rotation.y = Math.sin(move * .35 + c.i) * .14 * live; c.d.g.scale.setScalar(1 + .2 * grow + .03 * c.h); c.d.g.position.z = .41 + .06 * grow;
+        c.d.tick(move + c.i * 7, live, sndOn && c.f > .5 && og > .9 ? sfx : null); c.d.g.rotation.y = Math.sin(move * .35 + c.i) * .14 * live; c.d.g.scale.setScalar(1 + .2 * grow + .03 * c.h); c.d.g.position.z = .41 + .06 * grow;
       }
     }
     // camera: resting pose and opened pose, a soft parallax, a slow drift, a small pull back at speed
@@ -1386,7 +1397,7 @@ void main(){
     focus = lerp(cam.position.distanceTo(F0), cam.position.distanceTo(F1), ol); aperture = lerp(.14, 1.15, o * o);                           // the focus is pulled to the scene on the way
     cam.updateMatrixWorld();
     // the place: lantern rings turn, the light breathes, the far planet stays far
-    hoops.forEach((h, i) => h.rotation.set(move * (.11 + i * .05) + i, move * (.17 - i * .04) + i * 2, move * (.31 - i * .09)));
+    whirl += dt * (reduce ? 0 : 1 + Math.min(Math.abs(spin), 8) * 1.6); hoops.forEach((h, i) => h.rotation.set(whirl * (.11 + i * .05) + i, whirl * (.17 - i * .04) + i * 2, whirl * (.31 - i * .09)));   // the lantern's rings are geared to the ring of cards: they speed up when it turns
     lampL.intensity = 52 * ig * (reduce ? 1 : 1 + .035 * Math.sin(move * 2.1) + .025 * Math.sin(move * 5.3));
     if (intro < 1 || coreMat.color.r !== 46) { coreMat.color.setRGB(46 * ig, 25 * ig, 10 * ig); UL.uLampCol.value.setRGB(ig, .66 * ig, .36 * ig); }
     planet.position.copy(cam.position).addScaledVector(L.planet, 450); planet.lookAt(cam.position);
